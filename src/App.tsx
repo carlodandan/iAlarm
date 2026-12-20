@@ -6,6 +6,7 @@ import {
   NativePermissionStatus,
 } from "./types/alarm";
 import { AlarmApi } from "./services/alarmApi";
+import { useAppNavigation } from "./hooks/useAppNavigation";
 import { HomeOverview } from "./components/HomeOverview";
 import { CreateAlarmModal } from "./components/CreateAlarmModal";
 import { SequenceDetailsModal } from "./components/SequenceDetailsModal";
@@ -14,7 +15,6 @@ import { AlarmRingingModal } from "./components/AlarmRingingModal";
 import "./App.css";
 
 export function App() {
-  const [view, setView] = useState<"home" | "settings">("home");
   const [alarms, setAlarms] = useState<AlarmSequence[]>([]);
   const [settings, setSettings] = useState<AppSettings>({
     display_theme: "dark",
@@ -34,11 +34,23 @@ export function App() {
     full_screen_intent_allowed: true,
     battery_optimization_unrestricted: true,
   });
-
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [editingAlarm, setEditingAlarm] = useState<AlarmSequence | null>(null);
-  const [detailAlarm, setDetailAlarm] = useState<AlarmSequence | null>(null);
   const [ringingAlarm, setRingingAlarm] = useState<AlarmSequence | null>(null);
+
+  const nav = useAppNavigation({ blockBack: ringingAlarm !== null });
+
+  const isSettingsOpen = nav.stack.some((entry) => entry.screen === "settings");
+  const detailsEntry = [...nav.stack]
+    .reverse()
+    .find((entry) => entry.screen === "details" || entry.screen === "delete-confirm");
+  const editEntry = nav.topEntry.screen === "edit" ? nav.topEntry : null;
+  const isCreateOpen = nav.topEntry.screen === "create" || nav.topEntry.screen === "edit";
+  const isDeleteConfirmOpen = nav.topEntry.screen === "delete-confirm";
+
+  const detailAlarm =
+    detailsEntry && "alarmId" in detailsEntry
+      ? alarms.find((a) => a.id === detailsEntry.alarmId) ?? null
+      : null;
+  const editingAlarm = editEntry ? alarms.find((a) => a.id === editEntry.alarmId) ?? null : null;
 
   const loadData = useCallback(async () => {
     try {
@@ -130,9 +142,6 @@ export function App() {
     try {
       const updated = await AlarmApi.toggleAlarm(id, enabled);
       setAlarms((prev) => prev.map((a) => (a.id === id ? updated : a)));
-      if (detailAlarm?.id === id) {
-        setDetailAlarm(updated);
-      }
     } catch (e) {
       console.error("Failed to toggle alarm:", e);
     }
@@ -162,20 +171,19 @@ export function App() {
       };
       const res = await AlarmApi.updateAlarm(updated);
       setAlarms((prev) => prev.map((a) => (a.id === res.id ? res : a)));
-      if (detailAlarm?.id === res.id) setDetailAlarm(res);
-      setEditingAlarm(null);
+      nav.goBack("edit");
     } else {
       const created = await AlarmApi.createAlarm(payload);
       setAlarms((prev) => [...prev, created]);
+      nav.goBack("create");
     }
-    setIsCreateOpen(false);
   };
 
   const handleDeleteAlarm = async (id: string) => {
     try {
       await AlarmApi.deleteAlarm(id);
       setAlarms((prev) => prev.filter((a) => a.id !== id));
-      if (detailAlarm?.id === id) setDetailAlarm(null);
+      nav.goToHome();
     } catch (e) {
       console.error("Failed to delete alarm:", e);
     }
@@ -185,7 +193,6 @@ export function App() {
     try {
       const updated = await AlarmApi.skipNextOccurrence(id);
       setAlarms((prev) => prev.map((a) => (a.id === id ? updated : a)));
-      if (detailAlarm?.id === id) setDetailAlarm(updated);
     } catch (e) {
       console.error("Failed to skip next occurrence:", e);
     }
@@ -196,7 +203,6 @@ export function App() {
     try {
       const updated = await AlarmApi.dismissOccurrence(ringingAlarm.id);
       setAlarms((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
-      if (detailAlarm?.id === updated.id) setDetailAlarm(updated);
     } finally {
       setRingingAlarm(null);
     }
@@ -207,7 +213,6 @@ export function App() {
     try {
       const updated = await AlarmApi.snoozeOccurrence(ringingAlarm.id);
       setAlarms((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
-      if (detailAlarm?.id === updated.id) setDetailAlarm(updated);
     } finally {
       setRingingAlarm(null);
     }
@@ -231,23 +236,20 @@ export function App() {
     };
     const created = await AlarmApi.createAlarm(payload);
     setAlarms((prev) => [...prev, created]);
-    setDetailAlarm(created);
+    nav.replaceTop({ screen: "details", alarmId: created.id });
   };
 
   return (
     <div className="relative min-h-screen bg-[#121316] text-[#e3e2e6] selection:bg-[#c8bfff] selection:text-[#121316]">
       {/* Main Views */}
-      {view === "home" ? (
+      {!isSettingsOpen ? (
         <HomeOverview
           alarms={alarms}
           settings={settings}
-          onSelectAlarm={(a) => setDetailAlarm(a)}
+          onSelectAlarm={(a) => nav.push({ screen: "details", alarmId: a.id })}
           onToggleAlarm={handleToggleAlarm}
-          onCreateNew={() => {
-            setEditingAlarm(null);
-            setIsCreateOpen(true);
-          }}
-          onOpenSettings={() => setView("settings")}
+          onCreateNew={() => nav.push({ screen: "create" })}
+          onOpenSettings={() => nav.push({ screen: "settings" })}
         />
       ) : (
         <SettingsView
@@ -257,7 +259,7 @@ export function App() {
             const updated = await AlarmApi.updateAppSettings(newSet);
             setSettings(updated);
           }}
-          onClose={() => setView("home")}
+          onClose={() => nav.goBack("settings")}
         />
       )}
 
@@ -266,13 +268,13 @@ export function App() {
         <SequenceDetailsModal
           alarm={detailAlarm}
           settings={settings}
-          onClose={() => setDetailAlarm(null)}
+          showDeleteConfirm={isDeleteConfirmOpen}
+          onOpenDeleteConfirm={() => nav.push({ screen: "delete-confirm", alarmId: detailAlarm.id })}
+          onCancelDeleteConfirm={() => nav.goBack("delete-confirm")}
+          onClose={() => nav.goBack("details")}
           onToggle={(enabled) => handleToggleAlarm(detailAlarm.id, enabled)}
           onSkipNext={() => handleSkipNext(detailAlarm.id)}
-          onEdit={() => {
-            setEditingAlarm(detailAlarm);
-            setIsCreateOpen(true);
-          }}
+          onEdit={() => nav.push({ screen: "edit", alarmId: detailAlarm.id })}
           onDuplicate={() => handleDuplicate(detailAlarm)}
           onDelete={() => handleDeleteAlarm(detailAlarm.id)}
         />
@@ -283,10 +285,7 @@ export function App() {
         <CreateAlarmModal
           initialAlarm={editingAlarm}
           settings={settings}
-          onClose={() => {
-            setIsCreateOpen(false);
-            setEditingAlarm(null);
-          }}
+          onClose={() => nav.goBack(editingAlarm ? "edit" : "create")}
           onSave={handleSaveAlarm}
         />
       )}
