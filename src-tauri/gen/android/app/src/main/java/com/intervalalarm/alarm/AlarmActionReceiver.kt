@@ -19,19 +19,20 @@ class AlarmActionReceiver : BroadcastReceiver() {
 
         Log.d(TAG, "Received action ${intent.action} for alarm $alarmId")
 
-        // Stop foreground playback service and audio focus immediately
-        AlarmPlaybackService.stop(context)
-
-        // Clear notification
-        if (notificationId != 0) {
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.cancel(notificationId)
+        val seq = NativeStorage.getAlarmById(context, alarmId)
+        if (seq == null) {
+            AlarmPlaybackService.stop(context)
+            clearNotification(context, notificationId)
+            AlarmRingingActivity.closeIfShowing(alarmId)
+            return
         }
-
-        val seq = NativeStorage.getAlarmById(context, alarmId) ?: return
 
         when (intent.action) {
             ACTION_DISMISS -> {
+                AlarmPlaybackService.stop(context)
+                clearNotification(context, notificationId)
+                AlarmRingingActivity.closeIfShowing(alarmId)
+
                 val nextIdx = seq.currentOccurrenceIndex + 1
                 val updated = seq.copy(
                     currentOccurrenceIndex = nextIdx,
@@ -43,7 +44,15 @@ class AlarmActionReceiver : BroadcastReceiver() {
                 AlarmLogger.log(context, "ALARM_ACTION_DISMISSED", alarmId, "Next occurrence index: $nextIdx")
             }
             ACTION_SNOOZE -> {
-                val snoozeMinutes = intent.getIntExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, 10)
+                if (!AlarmDismissLogic.canSnooze(seq.snoozeCount, seq.snoozeMaxCount)) {
+                    AlarmLogger.log(context, "ALARM_ACTION_SNOOZE_BLOCKED", alarmId, "Snooze limit reached (${seq.snoozeCount}/${seq.snoozeMaxCount})")
+                    return
+                }
+                AlarmPlaybackService.stop(context)
+                clearNotification(context, notificationId)
+                AlarmRingingActivity.closeIfShowing(alarmId)
+
+                val snoozeMinutes = intent.getIntExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, seq.snoozeMinutes)
                 val snoozeTime = System.currentTimeMillis() + (snoozeMinutes * 60 * 1000L)
                 val updated = seq.copy(
                     snoozedUntil = snoozeTime,
@@ -54,6 +63,13 @@ class AlarmActionReceiver : BroadcastReceiver() {
                 AlarmScheduler.scheduleSequence(context, updated)
                 AlarmLogger.log(context, "ALARM_ACTION_SNOOZED", alarmId, "Snoozed for ${snoozeMinutes}m until $snoozeTime")
             }
+        }
+    }
+
+    private fun clearNotification(context: Context, notificationId: Int) {
+        if (notificationId != 0) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(notificationId)
         }
     }
 }

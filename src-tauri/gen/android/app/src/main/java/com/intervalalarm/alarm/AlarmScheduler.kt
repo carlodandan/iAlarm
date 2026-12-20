@@ -260,9 +260,10 @@ object AlarmScheduler {
         )
         showPendingIntent.cancel()
 
-        // 3. Stop playback service if actively ringing
+        // 3. Stop playback service and close ringing UI if actively ringing
         try {
             AlarmPlaybackService.stop(context)
+            AlarmRingingActivity.closeIfShowing(alarmId)
         } catch (e: Exception) {
             Log.e(TAG, "Error stopping playback service on cancel: ${e.message}")
         }
