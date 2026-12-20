@@ -95,10 +95,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <header className="flex items-center justify-between h-14 mb-3">
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={onClose}
-            className="w-9 h-9 flex items-center justify-center rounded-full bg-[#1b1b1f] border border-white/5 text-[#e3e2e6] active:scale-90 transition-all"
+            aria-label="Go back to home"
+            className="w-9 h-9 flex items-center justify-center rounded-full bg-[#1b1b1f] border border-white/5 text-[#e3e2e6] active:scale-90 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8bfff]"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft aria-hidden="true" className="w-5 h-5" />
           </button>
           <div className="flex flex-col">
             <span className="text-[10px] uppercase font-semibold text-[#c8bfff] tracking-widest leading-none">

@@ -21,6 +21,9 @@ import {
 interface SequenceDetailsModalProps {
   alarm: AlarmSequence;
   settings: AppSettings;
+  showDeleteConfirm: boolean;
+  onOpenDeleteConfirm: () => void;
+  onCancelDeleteConfirm: () => void;
   onClose: () => void;
   onToggle: (enabled: boolean) => void;
   onSkipNext: () => void;
@@ -32,6 +35,9 @@ interface SequenceDetailsModalProps {
 export const SequenceDetailsModal: React.FC<SequenceDetailsModalProps> = ({
   alarm,
   settings,
+  showDeleteConfirm,
+  onOpenDeleteConfirm,
+  onCancelDeleteConfirm,
   onClose,
   onToggle,
   onSkipNext,
@@ -40,7 +46,6 @@ export const SequenceDetailsModal: React.FC<SequenceDetailsModalProps> = ({
   onDelete,
 }) => {
   const [showMenu, setShowMenu] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const formatTime = (epochMs: number) => {
     const dt = new Date(epochMs);
@@ -82,20 +87,25 @@ export const SequenceDetailsModal: React.FC<SequenceDetailsModalProps> = ({
       {/* Top Header */}
       <div className="sticky top-0 z-20 flex items-center justify-between px-4 py-3 bg-[#121316]/90 backdrop-blur-xl border-b border-white/5 pt-safe">
         <button
+          type="button"
           onClick={onClose}
-          className="w-9 h-9 flex items-center justify-center rounded-full bg-[#1b1b1f] border border-white/5 text-[#e3e2e6] active:scale-90 transition-all"
+          aria-label="Go back to home"
+          className="w-9 h-9 flex items-center justify-center rounded-full bg-[#1b1b1f] border border-white/5 text-[#e3e2e6] active:scale-90 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8bfff]"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft aria-hidden="true" className="w-5 h-5" />
         </button>
         <h1 className="text-base font-semibold text-[#e3e2e6] truncate max-w-[200px]">
           {alarm.name}
         </h1>
         <div className="relative">
           <button
+            type="button"
             onClick={() => setShowMenu(!showMenu)}
-            className="w-9 h-9 flex items-center justify-center rounded-full bg-[#1b1b1f] border border-white/5 text-[#c9c4d3] hover:text-[#e3e2e6] active:scale-95 transition-all"
+            aria-label="Sequence options"
+            aria-expanded={showMenu}
+            className="w-9 h-9 flex items-center justify-center rounded-full bg-[#1b1b1f] border border-white/5 text-[#c9c4d3] hover:text-[#e3e2e6] active:scale-95 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8bfff]"
           >
-            <MoreVertical className="w-5 h-5" />
+            <MoreVertical aria-hidden="true" className="w-5 h-5" />
           </button>
           {showMenu && (
             <div className="absolute right-0 top-11 z-30 w-44 rounded-2xl bg-[#22252b] border border-white/10 shadow-2xl py-1 text-xs">
@@ -120,9 +130,10 @@ export const SequenceDetailsModal: React.FC<SequenceDetailsModalProps> = ({
                 <span>Duplicate Sequence</span>
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setShowMenu(false);
-                  setShowDeleteConfirm(true);
+                  onOpenDeleteConfirm();
                 }}
                 className="w-full px-4 py-2.5 text-left hover:bg-[#292a2d] flex items-center gap-2 text-[#ff5c5c]"
               >
@@ -401,10 +412,11 @@ export const SequenceDetailsModal: React.FC<SequenceDetailsModalProps> = ({
             <span>Edit Interval</span>
           </button>
           <button
-            onClick={() => setShowDeleteConfirm(true)}
+            type="button"
+            onClick={onOpenDeleteConfirm}
             className="h-12 rounded-2xl bg-[#ff5c5c]/10 hover:bg-[#ff5c5c]/20 text-[#ff5c5c] border border-[#ff5c5c]/20 font-semibold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 aria-hidden="true" className="w-4 h-4" />
             <span>Delete Sequence</span>
           </button>
         </div>
@@ -412,27 +424,31 @@ export const SequenceDetailsModal: React.FC<SequenceDetailsModalProps> = ({
 
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-sequence-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+        >
           <div className="w-full max-w-sm rounded-3xl bg-[#1f1f23] p-5 border border-white/10 shadow-2xl space-y-4">
             <div className="flex items-center gap-3 text-[#ff5c5c]">
-              <AlertTriangle className="w-6 h-6" />
-              <h3 className="text-lg font-bold text-[#e3e2e6]">Delete Sequence?</h3>
+              <AlertTriangle aria-hidden="true" className="w-6 h-6" />
+              <h3 id="delete-sequence-title" className="text-lg font-bold text-[#e3e2e6]">Delete Sequence?</h3>
             </div>
             <p className="text-xs text-[#c9c4d3]">
               Are you sure you want to delete <span className="text-[#e3e2e6] font-semibold">"{alarm.name}"</span>? All upcoming native scheduled alarms in this sequence will be permanently canceled.
             </p>
             <div className="flex items-center gap-2 pt-2">
               <button
-                onClick={() => setShowDeleteConfirm(false)}
+                type="button"
+                onClick={onCancelDeleteConfirm}
                 className="flex-1 py-2.5 rounded-xl bg-[#292a2d] text-[#e3e2e6] text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
-                onClick={() => {
-                  setShowDeleteConfirm(false);
-                  onDelete();
-                }}
+                type="button"
+                onClick={onDelete}
                 className="flex-1 py-2.5 rounded-xl bg-[#ff5c5c] text-white text-xs font-semibold"
               >
                 Delete

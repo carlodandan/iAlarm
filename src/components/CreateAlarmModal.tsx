@@ -262,7 +262,6 @@ export const CreateAlarmModal: React.FC<CreateAlarmModalProps> = ({
         snooze_max_count: 3,
         gradual_volume: gradualVolume,
       });
-      onClose();
     } catch (e) {
       alert("Failed to save alarm: " + e);
     } finally {
@@ -294,11 +293,12 @@ export const CreateAlarmModal: React.FC<CreateAlarmModalProps> = ({
       <div className="sticky top-0 z-20 flex items-center justify-between px-4 py-3 bg-[#121316]/90 backdrop-blur-xl border-b border-white/5 pt-safe">
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={onClose}
-            className="w-9 h-9 flex items-center justify-center rounded-full bg-[#1b1b1f] border border-white/5 text-[#e3e2e6] active:scale-90 transition-all"
-            aria-label="Close"
+            className="w-9 h-9 flex items-center justify-center rounded-full bg-[#1b1b1f] border border-white/5 text-[#e3e2e6] active:scale-90 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8bfff]"
+            aria-label={initialAlarm ? "Go back to sequence details" : "Go back to home"}
           >
-            <X className="w-5 h-5" />
+            <X aria-hidden="true" className="w-5 h-5" />
           </button>
           <span className="text-base font-semibold text-[#e3e2e6]">
             {initialAlarm ? "Edit Interval" : "New Interval"}
