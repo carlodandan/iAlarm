@@ -36,7 +36,7 @@
         <!-- Dedicated Full-Screen Ringing Activity for Lock-Screen presentation -->
         <activity
             android:name=".AlarmRingingActivity"
-            android:exported="true"
+            android:exported="false"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:inheritShowWhenLocked="true"

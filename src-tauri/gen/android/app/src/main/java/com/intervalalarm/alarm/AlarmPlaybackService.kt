@@ -219,7 +219,10 @@ class AlarmPlaybackService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return NotificationCompat.Builder(this, AlarmReceiver.CHANNEL_ID)
+        val storedSeq = NativeStorage.getAlarmById(this, alarmId)
+        val allowSnooze = storedSeq == null || AlarmDismissLogic.canSnooze(storedSeq.snoozeCount, storedSeq.snoozeMaxCount)
+
+        val builder = NotificationCompat.Builder(this, AlarmReceiver.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(alarmName)
             .setContentText("Occurrence ${occurrenceIndex + 1} of $totalOccurrences is ringing")
@@ -232,14 +235,19 @@ class AlarmPlaybackService : Service() {
             .setContentIntent(fullScreenPendingIntent)
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Dismiss", dismissPendingIntent)
-            .addAction(android.R.drawable.ic_popup_sync, "Snooze (${snoozeMinutes}m)", snoozePendingIntent)
             .setDeleteIntent(dismissPendingIntent)
-            .build()
+
+        if (allowSnooze) {
+            builder.addAction(android.R.drawable.ic_popup_sync, "Snooze (${snoozeMinutes}m)", snoozePendingIntent)
+        }
+
+        return builder.build()
     }
 
     private fun handleAutoSilence() {
         val id = currentAlarmId
         AlarmLogger.log(this, "PLAYBACK_AUTO_SILENCE_TIMEOUT", id, "Silenced after 10m unattended")
+        AlarmRingingActivity.closeIfShowing(id)
         shutdownPlayback()
 
         if (id != null) {
